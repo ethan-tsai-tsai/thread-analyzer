@@ -40,12 +40,26 @@ Your AI agent handles the rest.
 
 ## MCP Tools
 
+**Reply analysis** (drill into one post):
+
 | Tool | Description |
 |------|-------------|
 | `scrape_thread(url)` | Scrape all replies from a public Threads post |
 | `get_all_replies()` | Return all scraped replies with username and timestamp |
 | `search_replies(keyword)` | Case-insensitive keyword search across replies |
 | `get_reply_stats()` | Reply count, top commenters, avg length, time range |
+
+**Topic analysis** (discover what gets traffic):
+
+| Tool | Description |
+|------|-------------|
+| `search_topic(keyword)` | Scrape public search results for a keyword, ranked by engagement (likes/replies/reposts/quotes) |
+| `compare_topics([kw, ...])` | Compare several topics by average engagement to pick what to write about |
+| `get_topic_results()` | Re-read the last `search_topic` results without re-scraping |
+
+> Topic tools read the server-side-rendered search results (logged-out), so they
+> return the top relevance-ranked posts per keyword (~15–20). They capture
+> **post-level** engagement metrics — not available through the Threads API.
 
 ## Quick Start
 
@@ -175,10 +189,13 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 You can also use the scraper directly without MCP:
 
 ```bash
+# Reply scraper — one post's replies
 uv run python scraper.py "https://www.threads.com/@user/post/XXXXX"
-
-# Options
 uv run python scraper.py "URL" --output custom.csv --max-scrolls 50
+
+# Search scraper — ranked topic results with engagement metrics
+uv run python search_scraper.py "vibe coding"
+uv run python search_scraper.py "AI agent" --output topic.csv --max-scrolls 8 --no-headless
 ```
 
 ## How It Works
@@ -214,7 +231,8 @@ uv run python scraper.py "URL" --output custom.csv --max-scrolls 50
 
 - **Public posts only** — Cannot access private or restricted posts
 - **Meta's anti-bot measures** — Meta may block headless browsers; if scraping fails, try the standalone CLI in non-headless mode
-- **GraphQL schema changes** — Meta periodically changes their API structure; the parser in `scraper.py` may need updating
+- **GraphQL schema changes** — Meta periodically changes their API structure; the parsers in `scraper.py` / `search_scraper.py` may need updating
+- **Search depth** — Logged-out search returns only the top ~15–20 relevance-ranked results per keyword (no deep pagination). That batch is enough to see which angles get traffic, but it is not the full long tail.
 
 ## Contributing
 

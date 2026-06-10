@@ -11,3 +11,8 @@ wheels/
 
 # Scraped data
 replies.csv
+search_results.csv
+
+# Throwaway probe dumps
+probe_dumps/
+ssr_dumps/

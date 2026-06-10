@@ -12,7 +12,9 @@ wheels/
 # Scraped data
 replies.csv
 search_results.csv
+profile_posts.csv
 
 # Throwaway probe dumps
 probe_dumps/
 ssr_dumps/
+profile_dumps/

@@ -57,6 +57,13 @@ Your AI agent handles the rest.
 | `compare_topics([kw, ...])` | Compare several topics by average engagement to pick what to write about |
 | `get_topic_results()` | Re-read the last `search_topic` results without re-scraping |
 
+**Own-profile analysis** (see which of your posts landed):
+
+| Tool | Description |
+|------|-------------|
+| `scrape_profile_posts(handle)` | Scrape a profile's own posts with engagement, ranked. Accepts a username, @handle, or full profile URL |
+| `get_my_posts()` | Re-read the last profile scrape without re-scraping |
+
 > Topic tools read the server-side-rendered search results (logged-out), so they
 > return the top relevance-ranked posts per keyword (~15–20). They capture
 > **post-level** engagement metrics — not available through the Threads API.
@@ -196,6 +203,10 @@ uv run python scraper.py "URL" --output custom.csv --max-scrolls 50
 # Search scraper — ranked topic results with engagement metrics
 uv run python search_scraper.py "vibe coding"
 uv run python search_scraper.py "AI agent" --output topic.csv --max-scrolls 8 --no-headless
+
+# Profile scraper — your own posts ranked by engagement
+uv run python profile_scraper.py rationalcoord
+uv run python profile_scraper.py https://www.threads.com/@rationalcoord --max-scrolls 25
 ```
 
 ## How It Works

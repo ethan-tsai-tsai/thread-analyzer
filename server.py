@@ -16,6 +16,7 @@ from mcp.server.fastmcp import FastMCP
 
 from scraper import scrape_thread_replies
 from search_scraper import scrape_search
+from profile_scraper import scrape_profile
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,7 @@ mcp = FastMCP("ThreadsDatabase")
 
 CSV_PATH = Path(__file__).parent / "replies.csv"
 SEARCH_CSV = Path(__file__).parent / "search_results.csv"
+PROFILE_CSV = Path(__file__).parent / "profile_posts.csv"
 
 
 def _load_replies() -> pd.DataFrame:
@@ -292,6 +294,67 @@ def get_topic_results(top_n: int = 20) -> str:
         )
     except Exception as exc:
         return f"Error reading search results: {exc}"
+
+
+# ---------------------------------------------------------------------------
+# Own-profile analysis tools
+# ---------------------------------------------------------------------------
+@mcp.tool()
+async def scrape_profile_posts(handle: str, max_scrolls: int = 20) -> str:
+    """Scrape your own (or any public) Threads profile's posts with engagement.
+
+    Returns your posts ranked by total engagement so you can see which of your
+    topics/angles actually landed. Runs logged-out and paginates by scrolling.
+
+    Args:
+        handle: Username, @handle, or full profile URL (e.g. "rationalcoord"
+                or "https://www.threads.com/@rationalcoord").
+        max_scrolls: Scroll attempts to load older posts (default 20).
+    """
+    try:
+        df = await asyncio.to_thread(
+            scrape_profile,
+            handle=handle,
+            output_path=str(PROFILE_CSV),
+            max_scrolls=max_scrolls,
+            headless=True,
+        )
+        if df.empty:
+            return (
+                f"No posts captured for '{handle}'. The profile may be private/empty, "
+                "or Meta may have blocked the request. Try again."
+            )
+        return (
+            f"@{df['keyword'].iloc[0]} — {len(df)} posts captured.\n"
+            f"Stats: {_topic_stats(df)}\n\n"
+            f"Your posts ranked by engagement:\n{_format_top_posts(df, len(df))}"
+        )
+    except ValueError as exc:
+        return f"Invalid handle: {exc}"
+    except Exception as exc:
+        return f"Profile scrape failed: {exc}"
+
+
+@mcp.tool()
+def get_my_posts(top_n: int = 30) -> str:
+    """Re-read the last scraped profile posts without re-scraping.
+
+    Args:
+        top_n: Number of posts to return, ranked by engagement (default 30).
+    """
+    try:
+        if not PROFILE_CSV.exists():
+            return "No profile data yet. Use scrape_profile_posts(handle) first."
+        df = pd.read_csv(PROFILE_CSV)
+        if df.empty:
+            return "Last profile scrape returned no posts."
+        df = df.sort_values("total_engagement", ascending=False).reset_index(drop=True)
+        handle = df["keyword"].iloc[0] if "keyword" in df.columns else "?"
+        return (
+            f"@{handle} — {_topic_stats(df)}\n\n{_format_top_posts(df, top_n)}"
+        )
+    except Exception as exc:
+        return f"Error reading profile posts: {exc}"
 
 
 if __name__ == "__main__":

@@ -93,11 +93,15 @@ def _parse_post_node(post: dict, keyword: str) -> dict | None:
     }
 
 
-def extract_search_posts(obj, keyword: str) -> list[dict]:
-    """Walk a parsed JSON blob and pull the primary post of each search result.
+def extract_posts(obj, source: str) -> list[dict]:
+    """Walk a parsed JSON blob and pull the primary post of each result.
 
-    Targets `searchResults.edges[].node.thread.thread_items[0].post` so we only
-    grab the main post of each result, not the in-thread replies.
+    Generic over the container: matches any `edges[].node.thread.thread_items[0].post`,
+    so it handles search (`searchResults.edges`), profile (`mediaData.edges`), and
+    GraphQL pagination responses with the same shape. `_parse_post_node` returning
+    None filters out non-post edges, so over-matching is harmless.
+
+    `source` is stored on each row (the search keyword or the profile handle).
     """
     posts: list[dict] = []
 
@@ -105,16 +109,16 @@ def extract_search_posts(obj, keyword: str) -> list[dict]:
         if depth > _MAX_WALK_DEPTH:
             return
         if isinstance(node, dict):
-            sr = node.get("searchResults")
-            if isinstance(sr, dict) and isinstance(sr.get("edges"), list):
-                for edge in sr["edges"]:
-                    items = (
-                        (edge or {}).get("node", {})
-                        .get("thread", {})
-                        .get("thread_items", [])
-                    ) or []
-                    if items:
-                        parsed = _parse_post_node(items[0].get("post"), keyword)
+            edges = node.get("edges")
+            if isinstance(edges, list):
+                for edge in edges:
+                    inner = ((edge or {}).get("node") or {})
+                    # search nests under node.thread.thread_items;
+                    # profile feeds put thread_items directly under node.
+                    thread = inner.get("thread") if isinstance(inner.get("thread"), dict) else {}
+                    items = inner.get("thread_items") or thread.get("thread_items") or []
+                    if isinstance(items, list) and items:
+                        parsed = _parse_post_node((items[0] or {}).get("post"), source)
                         if parsed:
                             posts.append(parsed)
             for value in node.values():
@@ -125,6 +129,11 @@ def extract_search_posts(obj, keyword: str) -> list[dict]:
 
     _walk(obj)
     return posts
+
+
+# Backward-compatible alias (search keeps calling the old name).
+def extract_search_posts(obj, keyword: str) -> list[dict]:
+    return extract_posts(obj, keyword)
 
 
 # ---------------------------------------------------------------------------
